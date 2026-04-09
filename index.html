@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spider Match</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Creepster&family=Nunito:wght@400;700;900&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #0a0a0f;
+    color: #e8e0ff;
+    font-family: 'Nunito', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* Stars background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background:
+      radial-gradient(1px 1px at 10% 15%, rgba(200,180,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 25% 45%, rgba(200,180,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 20%, rgba(200,180,255,0.5) 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 70%, rgba(200,180,255,0.3) 0%, transparent 100%),
+      radial-gradient(1px 1px at 45% 80%, rgba(200,180,255,0.4) 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 10%, rgba(200,180,255,0.3) 0%, transparent 100%),
+      radial-gradient(2px 2px at 35% 30%, rgba(150,100,255,0.4) 0%, transparent 100%),
+      radial-gradient(2px 2px at 70% 55%, rgba(150,100,255,0.3) 0%, transparent 100%),
+      #0a0a0f;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  #app { position: relative; z-index: 1; width: 100%; max-width: 900px; padding: 1rem; }
+
+  /* ── HEADER ── */
+  header {
+    text-align: center;
+    padding: 1.5rem 0 1rem;
+  }
+
+  header h1 {
+    font-family: 'Creepster', cursive;
+    font-size: 3.5rem;
+    letter-spacing: 4px;
+    color: #c084fc;
+    text-shadow: 0 0 30px rgba(192,132,252,0.5), 0 0 60px rgba(192,132,252,0.2);
+    line-height: 1;
+  }
+
+  header p {
+    font-size: 0.9rem;
+    color: #a78bfa;
+    margin-top: 0.25rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* ── SCOREBOARD ── */
+  #scoreboard {
+    display: flex;
+    justify-content: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 0.75rem 0;
+  }
+
+  .score-card {
+    background: rgba(88,28,135,0.25);
+    border: 1px solid rgba(192,132,252,0.3);
+    border-radius: 12px;
+    padding: 0.5rem 1rem;
+    text-align: center;
+    min-width: 100px;
+    position: relative;
+    transition: border-color 0.3s;
+  }
+
+  .score-card.active-turn {
+    border-color: rgba(192,132,252,0.9);
+    background: rgba(88,28,135,0.5);
+  }
+
+  .score-card .player-name {
+    font-size: 0.75rem;
+    color: #c084fc;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .score-card .spider-icon {
+    font-size: 1.4rem;
+    line-height: 1;
+  }
+
+  .score-card .score-num {
+    font-size: 1.6rem;
+    font-weight: 900;
+    color: #e8e0ff;
+    line-height: 1;
+  }
+
+  /* ── STATUS BAR ── */
+  #status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(15,10,35,0.8);
+    border: 1px solid rgba(192,132,252,0.2);
+    border-radius: 12px;
+    padding: 0.5rem 1.25rem;
+    margin-bottom: 0.75rem;
+  }
+
+  #timer {
+    font-size: 1.4rem;
+    font-weight: 900;
+    color: #f0abfc;
+    min-width: 50px;
+    text-align: center;
+  }
+
+  #timer.urgent { color: #f87171; animation: pulse 0.5s infinite alternate; }
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.4; } }
+
+  #target-display {
+    text-align: center;
+  }
+
+  #target-display .label {
+    font-size: 0.7rem;
+    color: #a78bfa;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  #target-display .target-num {
+    font-size: 2.2rem;
+    font-weight: 900;
+    color: #fff;
+    text-shadow: 0 0 20px rgba(192,132,252,0.8);
+    line-height: 1;
+  }
+
+  #round-info {
+    text-align: right;
+    font-size: 0.85rem;
+    color: #a78bfa;
+    font-weight: 700;
+  }
+
+  /* ── GAME CANVAS ── */
+  #game-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    max-height: 500px;
+  }
+
+  #web-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  /* ── MESSAGES ── */
+  #message-log {
+    height: 2.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    overflow: hidden;
+  }
+
+  .msg-badge {
+    font-size: 0.8rem;
+    font-weight: 700;
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    animation: fadeMsg 0.3s ease;
+  }
+
+  @keyframes fadeMsg {
+    from { opacity: 0; transform: translateY(-8px) scale(0.9); }
+    to   { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .msg-correct { background: rgba(52,211,153,0.2); border: 1px solid #34d399; color: #34d399; }
+  .msg-wrong   { background: rgba(248,113,113,0.2); border: 1px solid #f87171; color: #f87171; }
+  .msg-bot     { background: rgba(251,191,36,0.15); border: 1px solid #fbbf24; color: #fbbf24; }
+
+  /* ── BUTTONS ── */
+  .btn {
+    padding: 0.65rem 2rem;
+    border: 2px solid #c084fc;
+    border-radius: 50px;
+    background: transparent;
+    color: #e8e0ff;
+    font-family: 'Nunito', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 1px;
+    transition: all 0.2s;
+  }
+
+  .btn:hover {
+    background: rgba(192,132,252,0.2);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 20px rgba(192,132,252,0.3);
+  }
+
+  .btn-primary {
+    background: rgba(88,28,135,0.8);
+    font-size: 1.15rem;
+    padding: 0.8rem 2.5rem;
+  }
+
+  /* ── SCREENS ── */
+  .screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 1.5rem;
+    padding: 2rem 1rem;
+  }
+
+  .screen.active { display: flex; }
+
+  #start-screen .web-deco {
+    font-size: 6rem;
+    line-height: 1;
+    filter: drop-shadow(0 0 20px rgba(192,132,252,0.6));
+  }
+
+  #start-screen h2 {
+    font-family: 'Creepster', cursive;
+    font-size: 2rem;
+    color: #c084fc;
+    letter-spacing: 3px;
+  }
+
+  #start-screen p {
+    color: #a78bfa;
+    font-size: 0.95rem;
+    max-width: 400px;
+    line-height: 1.6;
+  }
+
+  #bot-select {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .bot-opt {
+    padding: 0.5rem 1.2rem;
+    border: 1.5px solid rgba(167,139,250,0.4);
+    border-radius: 30px;
+    background: transparent;
+    color: #c084fc;
+    font-family: 'Nunito', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .bot-opt.selected {
+    border-color: #c084fc;
+    background: rgba(192,132,252,0.25);
+  }
+
+  #end-screen .big-score {
+    font-size: 4rem;
+    font-weight: 900;
+    color: #c084fc;
+    text-shadow: 0 0 30px rgba(192,132,252,0.5);
+  }
+
+  #end-screen .result-title {
+    font-family: 'Creepster', cursive;
+    font-size: 2.5rem;
+    color: #f0abfc;
+    letter-spacing: 2px;
+  }
+
+  #final-scores { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; }
+
+  .final-card {
+    background: rgba(88,28,135,0.25);
+    border: 1px solid rgba(192,132,252,0.3);
+    border-radius: 12px;
+    padding: 1rem 1.5rem;
+    text-align: center;
+  }
+
+  .final-card.winner { border-color: #fbbf24; background: rgba(251,191,36,0.1); }
+  .final-card .fc-name { font-size: 0.8rem; color: #a78bfa; font-weight: 700; letter-spacing: 1px; }
+  .final-card .fc-score { font-size: 2rem; font-weight: 900; color: #fff; }
+
+  #game-screen { width: 100%; }
+  #game-screen.active { display: block; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>🕸 Spider Match</h1>
+    <p>Soma de Números Inteiros</p>
+  </header>
+
+  <!-- START SCREEN -->
+  <div id="start-screen" class="screen active">
+    <div class="web-deco">🕷️</div>
+    <h2>Bem-vindo à Teia!</h2>
+    <p>Selecione dois números inteiros na teia que somem ao número central. Seja mais rápido que as outras aranhas!</p>
+    <div>
+      <p style="color:#a78bfa;font-weight:700;margin-bottom:0.6rem;">Quantas aranhas-bot?</p>
+      <div id="bot-select">
+        <button class="bot-opt" data-bots="0">Sem bots</button>
+        <button class="bot-opt selected" data-bots="1">1 bot</button>
+        <button class="bot-opt" data-bots="2">2 bots</button>
+        <button class="bot-opt" data-bots="3">3 bots</button>
+      </div>
+    </div>
+    <button class="btn btn-primary" id="start-btn">Começar Partida 🕸️</button>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game-screen" class="screen">
+    <div id="scoreboard"></div>
+    <div id="status-bar">
+      <div id="timer">60</div>
+      <div id="target-display">
+        <div class="label">Alvo</div>
+        <div class="target-num" id="target-num">0</div>
+      </div>
+      <div id="round-info">Rodada <span id="round-num">1</span>/5</div>
+    </div>
+    <div id="game-wrap">
+      <canvas id="web-canvas"></canvas>
+    </div>
+    <div id="message-log"></div>
+  </div>
+
+  <!-- END SCREEN -->
+  <div id="end-screen" class="screen">
+    <div class="result-title" id="winner-title">🏆 Vitória!</div>
+    <div id="final-scores"></div>
+    <button class="btn btn-primary" id="restart-btn">Jogar Novamente</button>
+  </div>
+</div>
+
+<script>
+const ROUNDS = 5;
+const ROUND_TIME = 60;
+const NUM_NODES = 14;
+
+const PLAYER_COLORS = ['#c084fc','#34d399','#f87171','#fbbf24'];
+const PLAYER_NAMES  = ['Você','Bot-1','Bot-2','Bot-3'];
+const SPIDER_EMOJIS = ['🕷️','🕸️','🦟','🐛'];
+
+const BOT_SPEED = [2500, 1800, 1200]; // ms per correct capture (difficulty)
+
+let numBots = 1;
+let scores = [];
+let players = [];
+let target = 0;
+let nodes = [];
+let selectedNode = -1;
+let roundNum = 1;
+let timerSec = ROUND_TIME;
+let timerID = null;
+let botTimers = [];
+let roundActive = false;
+
+const canvas  = document.getElementById('web-canvas');
+const ctx     = canvas.getContext('2d');
+const msgLog  = document.getElementById('message-log');
+
+// ── SETUP ──────────────────────────────────────────────
+
+document.querySelectorAll('.bot-opt').forEach(b => {
+  b.addEventListener('click', () => {
+    document.querySelectorAll('.bot-opt').forEach(x => x.classList.remove('selected'));
+    b.classList.add('selected');
+    numBots = +b.dataset.bots;
+  });
+});
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', () => {
+  showScreen('start-screen');
+});
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// ── GAME INIT ──────────────────────────────────────────
+
+function startGame() {
+  const total = 1 + numBots;
+  scores = Array(total).fill(0);
+  players = Array.from({length: total}, (_, i) => ({
+    name: PLAYER_NAMES[i], color: PLAYER_COLORS[i], emoji: SPIDER_EMOJIS[i], score: 0, isBot: i > 0
+  }));
+  roundNum = 1;
+  showScreen('game-screen');
+  buildScoreboard();
+  startRound();
+}
+
+function buildScoreboard() {
+  const sb = document.getElementById('scoreboard');
+  sb.innerHTML = '';
+  players.forEach((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'score-card';
+    d.id = `sc-${i}`;
+    d.innerHTML = `<div class="spider-icon">${p.emoji}</div>
+      <div class="player-name" style="color:${p.color}">${p.name}</div>
+      <div class="score-num" id="score-${i}">0</div>`;
+    sb.appendChild(d);
+  });
+}
+
+function updateScoreboard() {
+  players.forEach((p, i) => {
+    document.getElementById(`score-${i}`).textContent = p.score;
+  });
+}
+
+// ── ROUND ──────────────────────────────────────────────
+
+function startRound() {
+  document.getElementById('round-num').textContent = roundNum;
+  clearTimer();
+  clearBotTimers();
+  selectedNode = -1;
+
+  target = randInt(-10, 10);
+  document.getElementById('target-num').textContent = target >= 0 ? `+${target}` : `${target}`;
+
+  generateNodes();
+  resizeCanvas();
+  drawWeb();
+
+  timerSec = ROUND_TIME;
+  updateTimer();
+  roundActive = true;
+
+  timerID = setInterval(() => {
+    timerSec--;
+    updateTimer();
+    if (timerSec <= 0) endRound();
+  }, 1000);
+
+  scheduleBots();
+}
+
+function updateTimer() {
+  const el = document.getElementById('timer');
+  el.textContent = timerSec;
+  el.className = timerSec <= 10 ? 'urgent' : '';
+}
+
+function endRound() {
+  roundActive = false;
+  clearTimer();
+  clearBotTimers();
+  selectedNode = -1;
+
+  if (roundNum >= ROUNDS) {
+    setTimeout(showEndScreen, 400);
+  } else {
+    roundNum++;
+    setTimeout(startRound, 800);
+  }
+}
+
+function clearTimer() {
+  if (timerID) { clearInterval(timerID); timerID = null; }
+}
+
+function clearBotTimers() {
+  botTimers.forEach(t => clearTimeout(t));
+  botTimers = [];
+}
+
+// ── NODES ──────────────────────────────────────────────
+
+function generateNodes() {
+  nodes = [];
+  const pairs = [];
+
+  // Guarantee 2-4 valid pairs
+  const pairCount = 3 + Math.floor(Math.random() * 2);
+  const usedNums = new Set();
+
+  for (let i = 0; i < pairCount; i++) {
+    let a, b, tries = 0;
+    do {
+      a = randInt(-12, 12);
+      b = target - a;
+      tries++;
+    } while ((usedNums.has(a) || usedNums.has(b) || a === b) && tries < 30);
+    if (tries < 30) {
+      usedNums.add(a);
+      usedNums.add(b);
+      pairs.push(a, b);
+    }
+  }
+
+  // Fill remaining with distractors
+  while (nodes.length < NUM_NODES) {
+    if (pairs.length > 0) {
+      nodes.push({ value: pairs.shift(), active: true, captured: false, capturedBy: -1, scale: 1 });
+    } else {
+      let v;
+      do { v = randInt(-12, 12); } while (nodes.some(n => n.value === v));
+      nodes.push({ value: v, active: true, captured: false, capturedBy: -1, scale: 1 });
+    }
+  }
+
+  // Shuffle
+  nodes.sort(() => Math.random() - 0.5);
+
+  // Assign web positions
+  const positions = getWebPositions(NUM_NODES, canvas.width || 500, canvas.height || 500);
+  nodes.forEach((n, i) => {
+    n.x = positions[i].x;
+    n.y = positions[i].y;
+    n.baseX = positions[i].x;
+    n.baseY = positions[i].y;
+    n.wobble = Math.random() * Math.PI * 2;
+  });
+}
+
+function getWebPositions(count, W, H) {
+  const cx = W / 2, cy = H / 2;
+  const rings = [
+    { r: W * 0.38, n: 8 },
+    { r: W * 0.22, n: 6 },
+  ];
+  const positions = [];
+
+  rings.forEach(({ r, n }) => {
+    for (let i = 0; i < n && positions.length < count; i++) {
+      const angle = (i / n) * Math.PI * 2 - Math.PI / 2;
+      positions.push({ x: cx + Math.cos(angle) * r, y: cy + Math.sin(angle) * r });
+    }
+  });
+
+  while (positions.length < count) {
+    positions.push({
+      x: cx + (Math.random() - 0.5) * W * 0.15,
+      y: cy + (Math.random() - 0.5) * H * 0.15
+    });
+  }
+  return positions;
+}
+
+// ── CANVAS ──────────────────────────────────────────────
+
+function resizeCanvas() {
+  const wrap = document.getElementById('game-wrap');
+  const size = Math.min(wrap.clientWidth, wrap.clientHeight, 500);
+  canvas.width  = size;
+  canvas.height = size;
+
+  if (nodes.length) {
+    const positions = getWebPositions(NUM_NODES, size, size);
+    nodes.forEach((n, i) => {
+      n.x = positions[i].x;
+      n.y = positions[i].y;
+      n.baseX = positions[i].x;
+      n.baseY = positions[i].y;
+    });
+  }
+}
+
+window.addEventListener('resize', () => { resizeCanvas(); drawWeb(); });
+
+function drawWeb() {
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2;
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw web threads (radial lines from center to each node)
+  nodes.forEach(n => {
+    if (!n.active) return;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(n.x, n.y);
+    ctx.strokeStyle = 'rgba(192,132,252,0.12)';
+    ctx.lineWidth = 0.8;
+    ctx.stroke();
+  });
+
+  // Draw web spiral-like cross threads
+  const rings = [
+    nodes.slice(0, 8),
+    nodes.slice(8, 14),
+  ];
+  rings.forEach(ring => {
+    if (ring.length < 2) return;
+    ctx.beginPath();
+    ctx.moveTo(ring[0].x, ring[0].y);
+    for (let i = 1; i <= ring.length; i++) {
+      const n = ring[i % ring.length];
+      ctx.lineTo(n.x, n.y);
+    }
+    ctx.strokeStyle = 'rgba(192,132,252,0.18)';
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  });
+
+  // Draw silk threads between adjacent nodes
+  for (let i = 0; i < Math.min(8, nodes.length - 1); i++) {
+    const a = nodes[i], b = nodes[(i + 2) % 8];
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = 'rgba(192,132,252,0.08)';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+  }
+
+  // Center circle
+  ctx.beginPath();
+  ctx.arc(cx, cy, W * 0.08, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(88,28,135,0.5)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(192,132,252,0.6)';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Number nodes
+  nodes.forEach((n, i) => drawNode(n, i));
+}
+
+function drawNode(n, i) {
+  if (!n.active) return;
+
+  const r = canvas.width * 0.07;
+  const sc = n.scale || 1;
+
+  ctx.save();
+  ctx.translate(n.x, n.y);
+  ctx.scale(sc, sc);
+
+  if (n.captured) {
+    const p = players[n.capturedBy];
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = hexToRgba(p.color, 0.35);
+    ctx.fill();
+    ctx.strokeStyle = p.color;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  } else if (i === selectedNode) {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(192,132,252,0.4)';
+    ctx.fill();
+    ctx.strokeStyle = '#e879f9';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // pulsing ring
+    ctx.beginPath();
+    ctx.arc(0, 0, r + 6, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(232,121,249,0.3)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(15,5,40,0.85)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(192,132,252,0.5)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  // Number text
+  const val = n.value;
+  const txt = val > 0 ? `+${val}` : `${val}`;
+  ctx.fillStyle = n.captured ? players[n.capturedBy].color : (i === selectedNode ? '#f0abfc' : '#e8e0ff');
+  ctx.font = `bold ${Math.round(canvas.width * 0.038)}px Nunito, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(txt, 0, 0);
+
+  ctx.restore();
+}
+
+// ── INTERACTION ──────────────────────────────────────────
+
+canvas.addEventListener('click', e => {
+  if (!roundActive) return;
+  const rect = canvas.getBoundingClientRect();
+  const mx = (e.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (e.clientY - rect.top)  * (canvas.height / rect.height);
+  handleSelect(mx, my, 0);
+});
+
+canvas.addEventListener('touchend', e => {
+  if (!roundActive) return;
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const t = e.changedTouches[0];
+  const mx = (t.clientX - rect.left) * (canvas.width / rect.width);
+  const my = (t.clientY - rect.top)  * (canvas.height / rect.height);
+  handleSelect(mx, my, 0);
+}, { passive: false });
+
+function handleSelect(mx, my, playerIdx) {
+  const r = canvas.width * 0.075;
+  for (let i = 0; i < nodes.length; i++) {
+    const n = nodes[i];
+    if (!n.active || n.captured) continue;
+    const dx = mx - n.x, dy = my - n.y;
+    if (dx * dx + dy * dy < r * r) {
+      if (playerIdx === 0 && selectedNode === i) {
+        selectedNode = -1;
+        drawWeb();
+        return;
+      }
+      selectNode(i, playerIdx);
+      return;
+    }
+  }
+  if (playerIdx === 0) { selectedNode = -1; drawWeb(); }
+}
+
+function selectNode(idx, playerIdx) {
+  if (playerIdx === 0) {
+    if (selectedNode === -1) {
+      selectedNode = idx;
+      drawWeb();
+    } else {
+      const first = selectedNode;
+      selectedNode = -1;
+      checkPair(first, idx, playerIdx);
+    }
+  } else {
+    checkPair(idx, -1, playerIdx, true);
+  }
+}
+
+function checkPair(idxA, idxB, playerIdx, botPair = false) {
+  if (!roundActive) return;
+
+  if (botPair) {
+    // Bot finds a valid pair automatically
+    const pair = findValidPair();
+    if (!pair) return;
+    [idxA, idxB] = pair;
+  }
+
+  const a = nodes[idxA], b = nodes[idxB];
+  if (!a || !b || !a.active || !b.active || a.captured || b.captured) return;
+
+  const sum = a.value + b.value;
+  if (sum === target) {
+    // Correct!
+    captureNode(idxA, playerIdx);
+    captureNode(idxB, playerIdx);
+    players[playerIdx].score++;
+    updateScoreboard();
+    flashMessage(`${players[playerIdx].name}: ${a.value >= 0 ? '+' : ''}${a.value} + ${b.value >= 0 ? '+' : ''}${b.value} = ${target} ✓`,
+      playerIdx === 0 ? 'correct' : 'bot');
+    drawWeb();
+    checkNewTarget();
+  } else if (playerIdx === 0) {
+    flashMessage(`${a.value} + ${b.value} = ${sum} ≠ ${target}`, 'wrong');
+    drawWeb();
+  }
+}
+
+function captureNode(idx, playerIdx) {
+  const n = nodes[idx];
+  n.captured = true;
+  n.capturedBy = playerIdx;
+  animateCapture(n);
+}
+
+function animateCapture(n) {
+  let t = 0;
+  const anim = setInterval(() => {
+    t += 0.15;
+    n.scale = 1 + 0.3 * Math.sin(t * Math.PI);
+    if (t >= 1) { n.scale = 1; clearInterval(anim); }
+    drawWeb();
+  }, 30);
+}
+
+function findValidPair() {
+  const active = nodes.map((n, i) => ({ n, i })).filter(x => x.n.active && !x.n.captured);
+  for (let i = 0; i < active.length; i++) {
+    for (let j = i + 1; j < active.length; j++) {
+      if (active[i].n.value + active[j].n.value === target) {
+        return [active[i].i, active[j].i];
+      }
+    }
+  }
+  return null;
+}
+
+function checkNewTarget() {
+  const hasPair = !!findValidPair();
+  if (!hasPair) {
+    // Regenerate some nodes
+    setTimeout(() => {
+      if (!roundActive) return;
+      refreshNodes();
+      drawWeb();
+    }, 600);
+  }
+}
+
+function refreshNodes() {
+  const inactiveSlots = nodes.reduce((acc, n, i) => {
+    if (n.captured) acc.push(i);
+    return acc;
+  }, []);
+
+  // Create fresh numbers ensuring at least one valid pair
+  const a = randInt(-10, 10);
+  const b = target - a;
+  const newVals = [a, b];
+  while (newVals.length < inactiveSlots.length) {
+    newVals.push(randInt(-12, 12));
+  }
+  newVals.sort(() => Math.random() - 0.5);
+
+  inactiveSlots.forEach((slotIdx, k) => {
+    const n = nodes[slotIdx];
+    n.value = newVals[k] !== undefined ? newVals[k] : randInt(-12, 12);
+    n.captured = false;
+    n.capturedBy = -1;
+    n.active = true;
+    n.scale = 1;
+  });
+
+  // New target
+  target = randInt(-10, 10);
+  document.getElementById('target-num').textContent = target >= 0 ? `+${target}` : `${target}`;
+  selectedNode = -1;
+  clearBotTimers();
+  scheduleBots();
+}
+
+// ── BOTS ──────────────────────────────────────────────
+
+function scheduleBots() {
+  players.forEach((p, i) => {
+    if (!p.isBot) return;
+    const botIdx = i - 1;
+    const speed = BOT_SPEED[Math.min(botIdx, BOT_SPEED.length - 1)];
+    const jitter = speed * 0.4;
+
+    const scheduleNext = () => {
+      if (!roundActive) return;
+      const delay = speed + (Math.random() - 0.5) * jitter;
+      const t = setTimeout(() => {
+        if (!roundActive) return;
+        checkPair(-1, -1, i, true);
+        scheduleNext();
+      }, delay);
+      botTimers.push(t);
+    };
+    scheduleNext();
+  });
+}
+
+// ── MESSAGE LOG ──────────────────────────────────────────
+
+function flashMessage(text, type) {
+  const badge = document.createElement('div');
+  badge.className = `msg-badge msg-${type}`;
+  badge.textContent = text;
+  msgLog.innerHTML = '';
+  msgLog.appendChild(badge);
+  setTimeout(() => badge.remove(), 3000);
+}
+
+// ── END SCREEN ──────────────────────────────────────────
+
+function showEndScreen() {
+  const maxScore = Math.max(...players.map(p => p.score));
+  const winnerIdx = players.findIndex(p => p.score === maxScore);
+
+  document.getElementById('winner-title').textContent =
+    winnerIdx === 0 ? '🏆 Você Venceu!' :
+    `🕷️ ${players[winnerIdx].name} Venceu!`;
+
+  const fs = document.getElementById('final-scores');
+  fs.innerHTML = '';
+  const sorted = [...players].sort((a, b) => b.score - a.score);
+  sorted.forEach(p => {
+    const d = document.createElement('div');
+    d.className = 'final-card' + (p.score === maxScore ? ' winner' : '');
+    d.innerHTML = `<div style="font-size:1.8rem">${p.emoji}</div>
+      <div class="fc-name" style="color:${p.color}">${p.name}</div>
+      <div class="fc-score">${p.score}</div>`;
+    fs.appendChild(d);
+  });
+
+  showScreen('end-screen');
+}
+
+document.getElementById('restart-btn').addEventListener('click', () => {
+  showScreen('start-screen');
+});
+
+// ── HELPERS ──────────────────────────────────────────────
+
+function randInt(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+
+function hexToRgba(hex, alpha) {
+  const r = parseInt(hex.slice(1,3),16);
+  const g = parseInt(hex.slice(3,5),16);
+  const b = parseInt(hex.slice(5,7),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+// Wobble animation
+let wobbleFrame;
+function wobbleLoop() {
+  if (!roundActive) { wobbleFrame = requestAnimationFrame(wobbleLoop); return; }
+  nodes.forEach(n => {
+    n.wobble = (n.wobble || 0) + 0.03;
+    n.x = n.baseX + Math.sin(n.wobble) * 2;
+    n.y = n.baseY + Math.cos(n.wobble * 0.7) * 1.5;
+  });
+  drawWeb();
+  wobbleFrame = requestAnimationFrame(wobbleLoop);
+}
+wobbleLoop();
+</script>
+</body>
+</html>
